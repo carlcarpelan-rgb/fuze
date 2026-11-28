@@ -1860,7 +1860,7 @@ function doMove(d) {
 function forgetCans() { const got = Save.d.cans && Save.d.cans[G.idx]; if (got && G.st) for (const i of got) G.st.can[i] = 0; }
 function useSpray() {
   if (G.mode !== 'play' || G.freeze > 0 || !(Save.d.spray > 0)) return;
-  Save.d.spray--; Save.put(); G.freeze = SPRAY_TIME;
+  Save.d.spray--; Save.put(); G.freeze = Math.max(5, Math.round(G.time * SPRAY_PART));
   const st = G.st; burst(st.px + .5, st.py + .2, 26, { sp: 3.5, life: .9, size: .13, col: '200,235,255', drag: 2, type: 'smoke' });
   Snd.spray(); sprayHud();
 }
@@ -2564,7 +2564,7 @@ function showSelect() {
   const nx = nextIdx();
   // one section per part of the tower, eight floors each
   let html = '';
-  const IDEAS = { laser: 'Red laser', green: 'Green laser and mirrors', guards: 'Guards', cars: 'Cars', dark: 'Darkness', noise: 'Noise', radio: 'Radio', power: 'Power', blink: 'Blinking lasers', vents: 'Vents', shadow: 'Shadows', plate: 'Pressure plates', crates: 'Back to basics' };
+  const IDEAS = { laser: 'Red laser', green: 'Green laser and mirrors', guards: 'Guards', cars: 'Cars', dark: 'Darkness', noise: 'Noise', radio: 'Radio', power: 'Power', blink: 'Blinking lasers', vents: 'Vents', shadow: 'Shadows', plate: 'Pressure plates', crates: 'Back to basics', spray: 'Freeze spray' };
   const groups = [];
   for (let i = 0; i < LEVELS.length; ) {
     let j = i + 1;
@@ -2597,7 +2597,7 @@ $('btnSelect').addEventListener('click', () => { Snd.init(); Snd.click(); showSe
 $('btnPause').addEventListener('click', () => { Snd.click(); pause(); });
 $('btnUndo').addEventListener('click', () => { undo(); });
 /* freeze spray: a button by undo with the number of cans in the backpack, and the C key */
-const SPRAY_MAX = 3, SPRAY_TIME = 30;
+const SPRAY_MAX = 3, SPRAY_PART = .2; // the spray holds the fuse for a fifth of the floor's fuse (at least 5 s)
 (() => {
   const b = document.createElement('button');
   b.className = 'ib spray'; b.id = 'btnSpray'; b.title = 'Freeze spray (C)'; b.setAttribute('aria-label', 'Freeze spray');

@@ -44,6 +44,32 @@ function solve(lv, opts) {
     }
   }
 }
+/* the cheapest way to win that also steps on cell `via` (e.g. to pick up a spray can on the way). null if there is none. */
+function solveVia(lv, via, opts) {
+  opts = opts || {};
+  const L = typeof lv.m === 'string' ? R.parseLevel(lv) : lv, st0 = R.makeState(L);
+  const cap = opts.cap || 600000;
+  const got0 = (st0.py * st0.w + st0.px) === via ? 1 : 0;
+  const best = new Map([[R.key(st0) + '|' + got0, 0]]);
+  const buckets = [[{ st: st0, t: 0, got: got0, par: null, d: -1, r: null }]];
+  let f = 0, pops = 0;
+  for (;;) {
+    while (f < buckets.length && !(buckets[f] && buckets[f].length)) f++;
+    if (f >= buckets.length) return null;
+    const nd = buckets[f].pop();
+    if (++pops > cap) return { overflow: true, explored: pops };
+    for (let d = 0; d < 4; d++) {
+      const st = R.clone(nd.st), r = R.step(st, d);
+      if (r.t === 'blocked' || r.t === 'caught') continue;
+      const got = nd.got || (st.py * st.w + st.px) === via ? 1 : 0;
+      const n = { st, t: nd.t + STEP + (r.cost ? GLASS : 0), got, par: nd, d, r };
+      if (r.t === 'win') { if (got) return report(n, pops); continue; }
+      const k = R.key(st) + '|' + got, o = best.get(k);
+      if (o !== undefined && o <= n.t) continue;
+      best.set(k, n.t); (buckets[n.t] || (buckets[n.t] = [])).push(n);
+    }
+  }
+}
 function report(n, pops) {
   const steps = []; let pushes = 0, glass = 0, takedowns = 0, refills = 0, crushed = 0, maxSince = 0, since = 0, carPush = 0, crates = new Set(), cars = new Set();
   for (let m = n; m.par; m = m.par) steps.push(m);
@@ -168,7 +194,7 @@ function quickReport(n, pops) {
 const hasMovers = lv => (lv.guards && lv.guards.length) || (lv.lasers && lv.lasers.length) || (lv.vents && lv.vents.length) || /[FqpRPLsVoDNK]/.test(lv.m);
 function best(lv, opts) { return hasMovers(lv) ? solve(lv, opts) : quick(lv, opts); }
 
-module.exports = { solve, quick, best, STEP, GLASS };
+module.exports = { solve, solveVia, quick, best, STEP, GLASS };
 
 if (require.main === module) {
   const file = path.join(__dirname, 'levels/levels.json');

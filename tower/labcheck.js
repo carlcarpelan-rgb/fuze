@@ -18,7 +18,8 @@ const strip = {
   shadow: lv => ({ ...lv, m: lv.m.replace(/s/g, '.') }),
   plate: lv => ({ ...lv, m: lv.m.replace(/o/g, '.') }),
   radio: lv => ({ ...lv, m: lv.m.replace(/N/g, 'X') }),
-  crates: null
+  crates: null,
+  spray: null
 };
 const sols = [];
 let bad = 0;

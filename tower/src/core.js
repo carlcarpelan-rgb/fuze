@@ -101,7 +101,7 @@ function doMove(d) {
 function forgetCans() { const got = Save.d.cans && Save.d.cans[G.idx]; if (got && G.st) for (const i of got) G.st.can[i] = 0; }
 function useSpray() {
   if (G.mode !== 'play' || G.freeze > 0 || !(Save.d.spray > 0)) return;
-  Save.d.spray--; Save.put(); G.freeze = SPRAY_TIME;
+  Save.d.spray--; Save.put(); G.freeze = Math.max(5, Math.round(G.time * SPRAY_PART));
   const st = G.st; burst(st.px + .5, st.py + .2, 26, { sp: 3.5, life: .9, size: .13, col: '200,235,255', drag: 2, type: 'smoke' });
   Snd.spray(); sprayHud();
 }

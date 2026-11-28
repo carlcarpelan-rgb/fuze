@@ -16,6 +16,8 @@ const IDEAS = {
   power:  { w: 7, h: 8, crates: [1, 3], pillars: 3, switches: [1, 2], lasers: { n: [2, 3], c: 'r' }, ablate: lv => ({ ...lv, m: lv.m.replace(/P/g, '.') }) },
   blink:  { w: 7, h: 8, crates: [0, 2], pillars: 4, lasers: { n: [2, 4], c: 'r', blink: true }, ablate: lv => ({ ...lv, lasers: lv.lasers.map(l => ({ ...l, on: null })) }) },
   vents:  { w: 7, h: 9, crates: [2, 3], pillars: 2, rooms: [3, 6], vents: [2, 3], ablate: lv => ({ ...lv, vents: [] }) },
+  // crate floors with a spray can that is hard to reach: a pocket that takes its own little puzzle
+  cancrates: { w: 9, h: 9, crates: [5, 8], pillars: 5, can: true, cap: 40000, ablate: null },
   plate:  { w: 7, h: 8, crates: [2, 4], pillars: 3, rooms: [3], doors: [1, 2], plates: [1, 2], ablate: lv => ({ ...lv, m: lv.m.replace(/o/g, '.') }) }
 };
 const ri = (rand, a, b) => a + Math.floor(rand() * (b - a + 1));
@@ -62,6 +64,7 @@ function init(sp, rand) {
   if (sp.red) for (let i = 0, n = ri(rand, ...sp.red); i < n; i++) p.lasers.push(randLaser(p, rand, { c: 'r' }));
   if (sp.guards) for (let i = 0, n = ri(rand, ...sp.guards); i < n; i++) { const g = randGuard(p, rand); if (g) p.guards.push(g); }
   if (sp.vents) for (let i = 0, n = ri(rand, ...sp.vents); i < n; i++) addVent(p, rand);
+  if (sp.can) place(p, rand, 'K');
   return p;
 }
 function addVent(p, rand) { const f = freeCells(p); if (f.length < 2) return; const a = f[Math.floor(rand() * f.length)]; let b = a; for (let k = 0; k < 9 && b === a; k++) b = f[Math.floor(rand() * f.length)]; if (b !== a) p.vents.push([a[0], a[1], b[0], b[1]]); }
@@ -77,7 +80,7 @@ function mutate(sp, p, rand) {
   if (sp.vents) ops.push('vent', 'vent');
   if (sp.rooms) ops.push('gap');
   const op = ops[Math.floor(rand() * ops.length)];
-  const movable = '#qpNPoR' + (sp.recv ? '' : '');
+  const movable = '#qpNPoRK';
   if (op === 'pillar') {
     const y = ri(rand, 1, p.h - 2), x = ri(rand, 0, p.w - 1);
     if ((sp.rooms || []).includes(y) || isVent(p, x, y)) return;
@@ -140,13 +143,25 @@ function score(sp, p, cap) {
   if (R.spotted(st)) return { v: -Infinity };
   const r = S.solve(lv, { cap });
   if (!r || r.overflow) return { v: -Infinity };
-  const r2 = S.solve(sp.ablate(lv), { cap });
-  if (r2 && !r2.overflow && r2.steps <= r.steps + 4) return { v: -Infinity }; // the idea has to matter
+  if (sp.ablate) {
+    const r2 = S.solve(sp.ablate(lv), { cap });
+    if (r2 && !r2.overflow && r2.steps <= r.steps + 4) return { v: -Infinity }; // the idea has to matter
+  }
+  let canBonus = 0, via = null;
+  if (sp.can) {
+    // the can must be worth a real detour: its own pushes, not a step aside
+    const rows = lv.m.split('/'), ky = rows.findIndex(r => r.includes('K')), kx = rows[ky].indexOf('K');
+    via = S.solveVia(lv, ky * p.w + kx, { cap: cap * 2 });
+    if (!via || via.overflow) return { v: -Infinity };
+    const extra = via.steps - r.steps, extraP = via.pushes - r.pushes;
+    if (extra < 8 || extraP < 2) return { v: -Infinity };
+    canBonus = Math.min(extra, 30) * .8 + Math.min(extraP, 10) * 2;
+  }
   let rev = 0; for (let i = 1; i < r.moves.length; i++) if ('UDLR'.indexOf(r.moves[i]) === ('UDLR'.indexOf(r.moves[i - 1]) ^ 1)) rev++;
   const seg = segments(r.seq), used = new Set(r.seq).size;
   let pill = 0; for (const row of p.g) for (const ch of row) if (ch === 'X') pill++;
-  const v = r.steps * .35 + r.pushes * .9 + seg * 2.5 + used * 1.5 + r.takedowns * 2 - rev * 1.6 - pill * .08;
-  return { v, r, lv, rev, seg };
+  const v = r.steps * .35 + r.pushes * .9 + seg * 2.5 + used * 1.5 + r.takedowns * 2 - rev * 1.6 - pill * .08 + canBonus;
+  return { v, r, lv, rev, seg, via };
 }
 function make(idea, seed, iters) {
   const sp = IDEAS[idea], rand = mulberry32(seed), cap = sp.cap || 50000;
@@ -171,5 +186,5 @@ if (require.main === module) {
   const [idea, seed = 1, iters = 400] = process.argv.slice(2);
   const t0 = Date.now(), b = make(idea, +seed, +iters);
   if (!b) { console.log(JSON.stringify({ idea, seed: +seed, fail: true })); process.exit(); }
-  console.log(JSON.stringify({ idea, seed: +seed, v: +b.v.toFixed(1), steps: b.r.steps, pushes: b.r.pushes, seg: b.seg, rev: b.rev, td: b.r.takedowns, ms: Date.now() - t0, lv: b.lv, moves: b.r.moves }));
+  console.log(JSON.stringify({ idea, seed: +seed, v: +b.v.toFixed(1), via: b.via ? [b.via.steps, b.via.pushes] : null, steps: b.r.steps, pushes: b.r.pushes, seg: b.seg, rev: b.rev, td: b.r.takedowns, ms: Date.now() - t0, lv: b.lv, moves: b.r.moves }));
 }
