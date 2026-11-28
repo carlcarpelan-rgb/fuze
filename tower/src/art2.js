@@ -378,3 +378,19 @@ function drawRadio(c, px, py, s, hh, playing, t) {
   c.fillStyle = '#e8e2d0'; ell(c, x + w * .74, top + H * .55, s * .05, s * .05); c.fill();
   if (playing) { c.save(); c.globalCompositeOperation = 'lighter'; const h = c.createRadialGradient(sx, sy, 0, sx, sy, s * .5); h.addColorStop(0, 'rgba(255,220,120,.35)'); h.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = h; ell(c, sx, sy, s * .5, s * .5); c.fill(); c.restore(); }
 }
+
+/* a can of freeze spray lying on the floor, bobbing and glinting */
+function drawCan(c, x, y, s, t) {
+  const b = Math.sin(t * 3) * s * .04, h = s * .42, w = s * .2, top = y - h * .55 + b;
+  c.fillStyle = 'rgba(0,0,0,.35)'; ell(c, x, y + s * .28, s * .17, s * .06); c.fill();
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const g0 = c.createRadialGradient(x, y + b, 0, x, y + b, s * .45); g0.addColorStop(0, 'rgba(120,210,255,' + (.35 + .15 * Math.sin(t * 4)) + ')'); g0.addColorStop(1, 'rgba(120,210,255,0)');
+  c.fillStyle = g0; ell(c, x, y + b, s * .45, s * .45); c.fill(); c.restore();
+  const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  g.addColorStop(0, '#3a8fd0'); g.addColorStop(.45, '#bfe8ff'); g.addColorStop(1, '#2a6fa8');
+  c.fillStyle = g; rr(c, x - w / 2, top, w, h, w * .25); c.fill();
+  c.strokeStyle = 'rgba(0,30,60,.7)'; c.lineWidth = Math.max(1, s * .015); c.stroke();
+  c.fillStyle = '#e8eef3'; rr(c, x - w * .3, top - s * .06, w * .6, s * .07, s * .015); c.fill(); // cap
+  c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, s * .018); const cy = top + h * .55, r = w * .3;
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(x - Math.cos(a) * r, cy - Math.sin(a) * r); c.lineTo(x + Math.cos(a) * r, cy + Math.sin(a) * r); c.stroke(); }
+}

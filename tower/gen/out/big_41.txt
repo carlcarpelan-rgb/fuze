@@ -1,0 +1,10 @@
+.....E.....
+X.X.###.X.X
+X.#.....#.X
+X#.......#X
+...........
+..X.....X..
+#XXXX.XXXX#
+..X..X..X..
+....#S#....
+[] seg 8 used 7 idle 4 pushes 16 steps 22 crushed 0 glass 0 v 39.9 205443ms

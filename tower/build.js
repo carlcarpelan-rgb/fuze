@@ -19,7 +19,7 @@ const fuzeUi = [
   expect(lines('src/ui.js', 244, 263), 'function panel')      // dialogs
 ].join('\n');
 const main = `
-let lastT = 0, lastFuse = -1, lastTxt = '';
+let lastT = 0, lastFuse = -1, lastTxt = ''; let lastFz = null, lastFzT = '';
 function frame(t) {
   requestAnimationFrame(frame);
   if (window.__capture) return;
@@ -34,9 +34,11 @@ function updateHud() {
   if ($('hud').hidden) return;
   const r = clamp(G.timeLeft / G.time, 0, 1), rr2 = Math.round(r * 500) / 500;
   if (rr2 !== lastFuse) { lastFuse = rr2; $('fuse').style.setProperty('--r', rr2); }
-  const tx = fmt(G.timeLeft);
+  const tx = G.freeze > 0 ? '\u2744 ' + Math.ceil(G.freeze) : fmt(G.timeLeft); // while frozen: the seconds of frost left
   if (tx !== lastTxt) { lastTxt = tx; $('hudTime').textContent = tx; $('fuse').classList.toggle('urgent', G.timeLeft < 8 && G.mode === 'play'); }
   $('fuse').classList.toggle('hit', G.fuseFlash > 0); $('fuse').classList.toggle('unlit', !G.lit && G.mode !== 'won' && G.mode !== 'lost'); $('fuse').classList.toggle('refill', G.refillT > 0);
+  const fz = G.freeze > 0; $('fuse').classList.toggle('frozen', fz); if (fz !== lastFz) { lastFz = fz; sprayHud(); }
+
 }
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(stageEl);
@@ -89,6 +91,14 @@ h1 { font-size: clamp(56px, 10vw, 120px); }
 .lgrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 @media (min-width: 760px) { .lgrid { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; } .lv { height: 110px; } }
 .lv.boss { box-shadow: inset 0 0 0 2px #ff5340; }
+.ib.spray { position: relative; color: #9fdcff; }
+.ib.spray b { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #2f8fd6; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+.ib.spray.empty { color: #5d6670; }
+.ib.spray.empty b { background: #3a424c; }
+.ib.spray.on { color: #fff; box-shadow: 0 0 0 2px #7fd1ff, 0 0 16px #5fc8ff; }
+.fuse.frozen .spark { animation: none; opacity: 0; }
+.fuse.frozen .rope { filter: saturate(.2) brightness(1.25) hue-rotate(160deg); box-shadow: 0 0 10px rgba(140,210,255,.8); }
+.fuse.frozen b { color: #bfe8ff; }
 .lv.boss .n::after { content: ' •'; color: #ff5340; }
 .fuse.hit .rope { box-shadow: 0 0 0 2px #ff5340, 0 0 16px #ff5340; }
 .fuse.hit b { color: #ff5340; }

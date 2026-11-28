@@ -1,7 +1,7 @@
 /* ===== Fuze Tower: saving, extra sounds, screens ===== */
 function showHint() { /* Tower shows no in-game text */ }
 const Save = {
-  d: { done: {}, best: {}, all: false, mute: false, music: true },
+  d: { done: {}, best: {}, all: false, mute: false, music: true, spray: LAB ? 1 : 0, cans: {} },
   key: LAB ? 'fuzetower.lab' : 'fuzetower.v1',
   load() { try { const s = Platform.getItem(this.key); if (s) Object.assign(this.d, JSON.parse(s)); } catch (e) { /* start fresh */ } if (LAB && this.d.all == null) this.d.all = true; },
   put() { Platform.setItem(this.key, JSON.stringify(this.d)); }
@@ -17,6 +17,8 @@ Object.assign(Snd, {
   refill() { [523, 784, 1047].forEach((f, i) => this.tone(f, .14, 'triangle', .16, f * 1.5, i * .06)); this.noise(.3, .1, 6000, 2500, 'highpass'); },
   roll() { this.noise(.22, .3, 500, 140); this.tone(70, .2, 'sine', .25, 55); },
   radio() { this.tone(523, .12, 'triangle', .1, 523); this.tone(659, .12, 'triangle', .1, 659, .12); this.tone(784, .2, 'triangle', .1, 784, .24); },
+  spray() { this.noise(.7, .35, 5000, 1800, 'highpass'); this.tone(1400, .5, 'sine', .04, 700); },
+  pickup() { [880, 1175, 1568].forEach((f, i) => this.tone(f, .1, 'triangle', .12, f, i * .05)); },
   vent() { this.noise(.3, .25, 900, 300); this.tone(180, .25, 'sine', .1, 90); },
   power(on) { this.tone(on ? 220 : 330, .18, 'square', .08, on ? 440 : 110); this.noise(.08, .2, 3000, 1500); },
   ding() { this.tone(1319, .5, 'sine', .16, 1319); this.tone(1047, .7, 'sine', .14, 1047, .16); },
@@ -27,6 +29,7 @@ function setHud() {
   $('hudWorld').textContent = G.theme.name;
   $('hudLevel').textContent = (LEVELS[G.idx].boss ? 'Bomb · ' : '') + 'Floor ' + (G.idx + 1);
   $('hudPush').hidden = true; $('hudArc').hidden = true; $('btnUndo').hidden = false;
+  sprayHud();
   app.style.setProperty('--acc', G.theme.accent);
 }
 function hideScreens() { $('title').hidden = true; $('select').hidden = true; $('overlay').hidden = true; }
@@ -59,7 +62,7 @@ function showSelect() {
   const nx = nextIdx();
   // one section per part of the tower, eight floors each
   let html = '';
-  const IDEAS = { laser: 'Red laser', green: 'Green laser and mirrors', guards: 'Guards', cars: 'Cars', dark: 'Darkness', noise: 'Noise', radio: 'Radio', power: 'Power', blink: 'Blinking lasers', vents: 'Vents', shadow: 'Shadows', plate: 'Pressure plates' };
+  const IDEAS = { laser: 'Red laser', green: 'Green laser and mirrors', guards: 'Guards', cars: 'Cars', dark: 'Darkness', noise: 'Noise', radio: 'Radio', power: 'Power', blink: 'Blinking lasers', vents: 'Vents', shadow: 'Shadows', plate: 'Pressure plates', crates: 'Back to basics' };
   const groups = [];
   for (let i = 0; i < LEVELS.length; ) {
     let j = i + 1;
@@ -91,6 +94,23 @@ $('btnPlay').addEventListener('click', () => { Snd.init(); Snd.click(); startLev
 $('btnSelect').addEventListener('click', () => { Snd.init(); Snd.click(); showSelect(); });
 $('btnPause').addEventListener('click', () => { Snd.click(); pause(); });
 $('btnUndo').addEventListener('click', () => { undo(); });
+/* freeze spray: a button by undo with the number of cans in the backpack, and the C key */
+const SPRAY_MAX = 3, SPRAY_TIME = 30;
+(() => {
+  const b = document.createElement('button');
+  b.className = 'ib spray'; b.id = 'btnSpray'; b.title = 'Freeze spray (C)'; b.setAttribute('aria-label', 'Freeze spray');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="9" height="13" rx="2"/><path d="M9 8V5h5v3"/><path d="M14 5h3l2-1"/><path d="M19.5 7.5l1.5-.8M19.5 3.5l1.5.6M20 5.5h1.6"/><path d="M11.5 12v5M9.3 13.3l4.4 2.4M13.7 13.3l-4.4 2.4"/></svg><b id="sprayN">0</b>';
+  $('btnUndo').parentNode.insertBefore(b, $('btnUndo'));
+  b.addEventListener('click', () => { Snd.init(); useSpray(); });
+  document.addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat) useSpray(); });
+})();
+function sprayHud() {
+  const n = Save.d.spray | 0;
+  $('sprayN').textContent = n;
+  $('btnSpray').hidden = !LAB && n === 0 && !Object.keys(Save.d.cans || {}).length;
+  $('btnSpray').classList.toggle('empty', n === 0);
+  $('btnSpray').classList.toggle('on', G.freeze > 0);
+}
 $('btnRestart').addEventListener('click', () => { Snd.click(); restart(); });
 $('btnSound').addEventListener('click', () => { Snd.init(); Snd.setMute(!Save.d.mute); Snd.click(); });
 

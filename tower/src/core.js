@@ -16,7 +16,8 @@ function loadLevel(idx) {
   G.history = []; G.particles.length = 0;
   G.shake = 0; G.flash = 0; G.alarm = 0; G.introT = 0; G.endT = 0; G.panelShown = false; G.loseKind = ''; G.fuseFlash = 0; G.refillT = 0;
   G.blockCool = 0; G.blockDir = -1; G.lastBeep = 99; G.goalHit = null; G.liftIn = 0; G.liftOpen = {}; G.dinged = false; G.lit = false;
-  G.ventT = 0; G.powerT = 0; G.lightsT = 0; G.radioOn = {};
+  G.ventT = 0; G.powerT = 0; G.lightsT = 0; G.radioOn = {}; G.freeze = 0;
+  forgetCans();
   G.motes = [];
   const rnd = mulberry32(idx * 31 + 7);
   for (let i = 0; i < 26; i++) G.motes.push({ x: rnd() * G.st.w, y: rnd() * G.st.h, ph: rnd() * TAU, sp: .5 + rnd(), sz: .5 + rnd() });
@@ -68,6 +69,14 @@ function doMove(d) {
     Snd.radio();
   }
   if (r.power != null) { Snd.power(r.power); G.powerT = 1; }
+  if (r.can != null) {
+    if ((Save.d.spray | 0) < SPRAY_MAX) {
+      Save.d.spray = (Save.d.spray | 0) + 1;
+      (Save.d.cans[G.idx] || (Save.d.cans[G.idx] = [])).push(r.can); Save.put();
+      burst(st.px + .5, st.py + .4, 16, { sp: 2.5, life: .6, size: .1, col: '170,225,255', drag: 2.5, type: 'spark', add: true });
+      Snd.pickup(); sprayHud();
+    } else st.can[r.can] = 1; // backpack full: it stays where it is
+  }
   if (r.lights) { Snd.power(1); G.lightsT = 1; }
   st.blocks.forEach((b, i) => { if (bd[i][0] !== b.x || bd[i][1] !== b.y) { const v = G.bv[i]; v.ox = bd[i][0] - b.x; v.oy = bd[i][1] - b.y; v.t = 0; v.d = PUSH_D_T; } });
   st.cars.forEach((b, i) => { if (cd[i][0] !== b.x || cd[i][1] !== b.y) { const v = G.cv[i]; v.ox = cd[i][0] - b.x; v.oy = cd[i][1] - b.y; v.t = 0; v.d = PUSH_D_T * 1.3; } });
@@ -88,12 +97,21 @@ function doMove(d) {
   else if (G.timeLeft <= 0) { G.timeLeft = 0; loseLevel('boom'); }
   return true;
 }
+/* cans picked up stay picked up, even after undo or a restart */
+function forgetCans() { const got = Save.d.cans && Save.d.cans[G.idx]; if (got && G.st) for (const i of got) G.st.can[i] = 0; }
+function useSpray() {
+  if (G.mode !== 'play' || G.freeze > 0 || !(Save.d.spray > 0)) return;
+  Save.d.spray--; Save.put(); G.freeze = SPRAY_TIME;
+  const st = G.st; burst(st.px + .5, st.py + .2, 26, { sp: 3.5, life: .9, size: .13, col: '200,235,255', drag: 2, type: 'smoke' });
+  Snd.spray(); sprayHud();
+}
 function undo() {
   if (G.mode !== 'play' || !G.history.length) return false;
   const sn = G.history.pop(), h = G.hero;
   const hb = heroDrawn(), bd = G.st.blocks.map((_, i) => blockDrawn(i)), cd = G.st.cars.map((_, i) => carDrawn(i)), gd = G.st.guards.map((_, i) => guardDrawn(i));
   G.st = Object.assign(sn.st, { vw: G.st.w, scroll: false, cam: 0 });
   const st = G.st;
+  forgetCans();
   st.blocks.forEach((b, i) => { const v = G.bv[i]; if (bd[i][0] !== b.x || bd[i][1] !== b.y) { v.ox = bd[i][0] - b.x; v.oy = bd[i][1] - b.y; v.t = 0; v.d = .12; } });
   st.cars.forEach((b, i) => { const v = G.cv[i]; if (cd[i][0] !== b.x || cd[i][1] !== b.y) { v.ox = cd[i][0] - b.x; v.oy = cd[i][1] - b.y; v.t = 0; v.d = .12; } });
   st.guards.forEach((g, i) => { const v = G.gv[i]; if (g.alive) v.ko = 0; if (gd[i][0] !== g.x || gd[i][1] !== g.y) { v.ox = gd[i][0] - g.x; v.oy = gd[i][1] - g.y; v.t = 0; v.d = .12; } });
@@ -163,9 +181,10 @@ function update(dt) {
     if (G.introT >= .7) { G.mode = 'play'; burst(st.px + .5, st.py + .85, 9, { a0: Math.PI, spread: Math.PI, sp: 2.2, life: .5, size: .18, col: '215,205,190', add: false, grow: .5, type: 'smoke' }); Snd.land(); }
   }
   if (G.mode === 'play') {
-    if (G.lit) G.timeLeft -= dt;
+    if (G.lit && G.freeze > 0) G.freeze = Math.max(0, G.freeze - dt); // freeze spray: the spark is out for a while
+    else if (G.lit) G.timeLeft -= dt;
     const sec = Math.ceil(G.timeLeft * (G.timeLeft < 5 ? 2 : 1));
-    if (G.lit && G.timeLeft < 8 && sec !== G.lastBeep) { G.lastBeep = sec; Snd.beep(G.timeLeft < 4); }
+    if (G.lit && !(G.freeze > 0) && G.timeLeft < 8 && sec !== G.lastBeep) { G.lastBeep = sec; Snd.beep(G.timeLeft < 4); }
     if (h.t >= 1 && G.gv.every(v => v.t >= 1)) {
       let d = -1;
       if (Input.queue.length) d = Input.queue.shift();
@@ -290,6 +309,7 @@ function render() {
     items.push({ y, k: 3, x: px, py });
   }
   for (let i = 0; i < st.fuse.length; i++) if (st.fuse[i]) { const x = i % st.w, y = (i - x) / st.w; items.push({ y: y + .01, k: 5, x: ox + (x + .5) * s, py: oy + (y + .5) * s }); }
+  for (let i = 0; i < st.can.length; i++) if (st.can[i]) { const x = i % st.w, y = (i - x) / st.w; items.push({ y: y + .01, k: 11, x: ox + (x + .5) * s, py: oy + (y + .5) * s }); }
   const urg = clamp(1 - G.timeLeft / Math.min(G.time, 10), 0, 1);
   for (let i = 0; i < st.goal.length; i++) if (st.goal[i]) {
     const x = i % st.w, y = (i - x) / st.w;
@@ -315,6 +335,7 @@ function render() {
     if (it.k === 0) { c.drawImage(V.crateS[it.v], Math.round(it.x), Math.round(it.py - hh)); if (it.m) drawMirror(c, it.x, it.py, s, hh, it.m); }
     else if (it.k === 8) drawReceiver(c, it.x, it.py, s, hh, recvLit.has(it.i), t);
     else if (it.k === 9) drawDoorShut(c, it.x, it.py, s, hh, t);
+    else if (it.k === 11) drawCan(c, it.x, it.py, s, t);
     else if (it.k === 10) drawRadio(c, it.x, it.py, s, hh, !!(G.radioOn && G.radioOn[it.i]), t);
     else if (it.k === 3) c.drawImage(V.colS, Math.round(it.x), Math.round(it.py - hh));
     else if (it.k === 6) c.drawImage(carSprite(it.h, it.col), Math.round(it.x), Math.round(it.py - hh));

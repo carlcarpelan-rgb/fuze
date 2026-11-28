@@ -21,6 +21,7 @@
 //   'V' vent, paired by vents [[x1,y1,x2,y2]]: step in and you come out of the other end.
 //   'o' pressure plate, 'D' door: every door stands open while something weighs down a plate (you, a crate, a car,
 //       a guard, even a knocked-out one). Step off and it shuts, unless something is standing in the doorway.
+//   'K' a can of freeze spray: walk over it to put it in your backpack (the game keeps count, the floor does not care).
 //   'N' radio: fixed. Walk into it and it starts playing (that costs a step): every guard standing still
 //       within three squares of the radio turns to face it, and keeps looking at it.
 (function (root) {
@@ -40,6 +41,7 @@
       else if (c === 'P') L.power.push({ x, y });
       else if (c === 'L') L.lamps.push({ x, y });
       else if (c === 's') L.shadow.push({ x, y });
+      else if (c === 'K') (L.cans || (L.cans = [])).push({ x, y });
       else if (c === 'N') (L.radios || (L.radios = [])).push({ x, y });
       else if (c === 'o') (L.plates || (L.plates = [])).push({ x, y });
       else if (c === 'D') (L.doors || (L.doors = [])).push({ x, y });
@@ -64,7 +66,7 @@
       blockAt: new Int16Array(N), carAt: new Int16Array(N), wall: new Uint8Array(N), glass: new Uint8Array(N), fuse: new Uint8Array(N), goal: new Uint8Array(N),
       blocks: L.blocks.map(b => ({ x: b.x, y: b.y, m: b.m })),
       cars: L.cars.map(c => ({ x: c.x, y: c.y, h: c.h })),
-      recv: new Uint8Array(N), sw: new Uint8Array(N), shadow: new Uint8Array(N), vent: new Int16Array(N).fill(-1), door: new Uint8Array(N), radio: new Uint8Array(N),
+      recv: new Uint8Array(N), sw: new Uint8Array(N), shadow: new Uint8Array(N), vent: new Int16Array(N).fill(-1), door: new Uint8Array(N), radio: new Uint8Array(N), can: new Uint8Array(N),
       plates: (L.plates || []).map(o => o.y * L.w + o.x),
       n: 0, power: 1, lit: L.dark ? 0 : 1, hasPower: L.power.length > 0, hasRecv: L.recv.length > 0, dark: L.dark,
       guards: L.guards.map(g => {
@@ -88,6 +90,7 @@
     L.shadow.forEach(o => { st.shadow[o.y * st.w + o.x] = 1; });
     (L.doors || []).forEach(o => { st.door[o.y * st.w + o.x] = 1; });
     (L.radios || []).forEach(o => { st.radio[o.y * st.w + o.x] = 1; });
+    (L.cans || []).forEach(o => { st.can[o.y * st.w + o.x] = 1; });
     L.ventPairs.forEach(v => { const a = v[1] * st.w + v[0], b = v[3] * st.w + v[2]; st.vent[a] = b; st.vent[b] = a; });
     return st;
   }
@@ -185,7 +188,7 @@
   function freeFor(st, x, y) {
     if (!inB(st, x, y)) return false;
     const i = y * st.w + x;
-    return !(st.wall[i] || st.blockAt[i] || st.carAt[i] || st.goal[i] || st.fuse[i] || st.recv[i] || st.radio[i] || st.sw[i] || st.vent[i] >= 0 || (st.door[i] && shut(st, i)) || guardAt(st, x, y) >= 0);
+    return !(st.wall[i] || st.blockAt[i] || st.carAt[i] || st.goal[i] || st.fuse[i] || st.recv[i] || st.radio[i] || st.can[i] || st.sw[i] || st.vent[i] >= 0 || (st.door[i] && shut(st, i)) || guardAt(st, x, y) >= 0);
   }
 
   // One player step. Returns what happened, for the game's animation and the solver.
@@ -243,6 +246,7 @@
     st.n++;
     if (st.glass[ti]) res.cost = GLASS_COST;
     if (st.fuse[ti]) { st.fuse[ti] = 0; res.refill = true; }
+    if (st.can[ti]) { st.can[ti] = 0; res.can = ti; }
     if (st.sw[ti] === 1) { st.power ^= 1; res.power = st.power; }
     if (st.sw[ti] === 2 && !st.lit) { st.lit = 1; res.lights = true; }
     if (st.vent[ti] >= 0) {
@@ -263,7 +267,7 @@
       cars: st.cars.map(c => ({ x: c.x, y: c.y, h: c.h })),
       guards: st.guards.map(g => ({ path: g.path, look: g.look, li: g.li, i: g.i, dir: g.dir, x: g.x, y: g.y, face: g.face, alive: g.alive })),
       lasers: st.lasers,
-      recv: st.recv, sw: st.sw, shadow: st.shadow, vent: st.vent, door: st.door, plates: st.plates, radio: st.radio,
+      recv: st.recv, sw: st.sw, shadow: st.shadow, vent: st.vent, door: st.door, plates: st.plates, radio: st.radio, can: st.can.slice(),
       n: st.n, power: st.power, lit: st.lit, hasPower: st.hasPower, hasRecv: st.hasRecv, dark: st.dark
     };
   }
