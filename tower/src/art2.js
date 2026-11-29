@@ -175,66 +175,100 @@ function drawGuardPlan(c, ox, oy, s, g, t, alpha) {
 }
 
 /* a guard: dark uniform, cap, torch held out in front */
+/* a security guard, drawn to sit with the hero: big head, peaked cap with a gold badge, navy uniform,
+   a walkie-talkie on the shoulder and a torch held out the way he is looking */
 function drawGuard(c, x, y, s, g) {
   c.save(); c.translate(x, y);
   c.globalAlpha = g.alpha == null ? 1 : g.alpha;
-  const ol = Math.max(1, s * .025);
+  c.lineJoin = 'round';
+  const ol = Math.max(1, s * .024), OL = '#0b0e15';
+  const NAVY = '#26324a', NAVY2 = '#33425f', SKIN = '#e0a985', SKIN2 = '#b97e5c', GOLD = '#f2c14e';
+  const stroke = () => { c.strokeStyle = OL; c.lineWidth = ol; c.stroke(); };
   if (g.ko > 0) {
-    // knocked out: flat on the floor, with circling stars
+    // knocked out: flat on his back, cap rolled off, stars going round
     const k = Math.min(1, g.ko);
-    c.fillStyle = 'rgba(0,0,0,.35)'; ell(c, 0, s * .3, s * .32, s * .09); c.fill();
-    c.save(); c.translate(0, s * .22); c.rotate(k * Math.PI / 2 * (g.face === 2 ? -1 : 1)); c.scale(1, 1 - .35 * k);
-    c.fillStyle = '#2b3446'; rr(c, -s * .19, -s * .2, s * .38, s * .3, s * .12); c.fill(); c.strokeStyle = '#0c1018'; c.lineWidth = ol; c.stroke();
-    c.fillStyle = '#1b2130'; ell(c, 0, -s * .3, s * .17, s * .16); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.35)'; ell(c, 0, s * .3, s * .36, s * .09); c.fill();
+    c.save(); c.translate(0, s * .2); c.rotate(-Math.PI / 2 * k);
+    c.fillStyle = '#141a26'; rr(c, -s * .16, s * .14, s * .13, s * .1, s * .04); c.fill(); rr(c, s * .03, s * .14, s * .13, s * .1, s * .04); c.fill();
+    c.fillStyle = NAVY; rr(c, -s * .21, -s * .1, s * .42, s * .28, s * .12); c.fill(); stroke();
+    c.fillStyle = SKIN; ell(c, 0, -s * .24, s * .17, s * .16); c.fill(); stroke();
+    c.strokeStyle = OL; c.lineWidth = ol * 1.2; // crossed-out eyes
+    for (const ex of [-s * .06, s * .06]) { c.beginPath(); c.moveTo(ex - s * .025, -s * .27); c.lineTo(ex + s * .025, -s * .22); c.moveTo(ex + s * .025, -s * .27); c.lineTo(ex - s * .025, -s * .22); c.stroke(); }
     c.restore();
-    if (k >= 1) for (let i = 0; i < 3; i++) {
-      const a = g.t * 4 + i * TAU / 3;
-      c.fillStyle = '#ffd166'; ell(c, Math.cos(a) * s * .18, s * .02 + Math.sin(a) * s * .06, s * .035, s * .035); c.fill();
-    }
+    c.save(); c.translate(-s * .3 * k, s * .22); c.rotate(.5 * k); // the cap, rolled away
+    c.fillStyle = NAVY; c.beginPath(); c.ellipse(0, 0, s * .12, s * .07, 0, Math.PI, TAU); c.fill(); stroke();
+    c.fillStyle = '#10141d'; rr(c, -s * .13, -s * .005, s * .26, s * .04, s * .02); c.fill();
+    c.restore();
+    if (k >= 1) for (let i = 0; i < 3; i++) { const a = g.t * 4 + i * TAU / 3; c.fillStyle = GOLD; drawStar(c, s * .05 + Math.cos(a) * s * .2, -s * .08 + Math.sin(a) * s * .06, s * .045); }
     c.restore(); return;
   }
   const fx = g.face === 2 ? -1 : g.face === 3 ? 1 : 0, fy = g.face === 0 ? -1 : g.face === 1 ? 1 : 0;
-  const ph = Math.sin(g.walk * TAU) * (g.moving || 0), bob = -Math.abs(Math.cos(g.walk * TAU)) * s * .03 * (g.moving || 0);
-  c.fillStyle = 'rgba(0,0,0,.38)'; ell(c, 0, s * .33, s * .26, s * .085); c.fill();
-  for (const i of [-1, 1]) {
-    const o = i * ph * s * .06;
-    c.fillStyle = '#0f131b'; rr(c, i * s * .11 - s * .085 + (fx ? o : 0), s * .21 + (fy ? o * .6 : 0), s * .17, s * .11, s * .05); c.fill();
+  const mv = g.moving || 0, ph = Math.sin(g.walk * TAU) * mv, bob = -Math.abs(Math.cos(g.walk * TAU)) * s * .03 * mv;
+  const sway = mv ? 0 : Math.sin((g.t || 0) * 1.6 + x * .01) * s * .006;
+  c.fillStyle = 'rgba(0,0,0,.38)'; ell(c, 0, s * .33, s * .28, s * .085); c.fill();
+  // boots
+  for (const i of [-1, 1]) { const o = i * ph * s * .06; c.fillStyle = '#121620'; rr(c, i * s * .11 - s * .09 + (fx ? o : 0), s * .2 + (fy ? o * .6 : 0), s * .18, s * .12, s * .05); c.fill(); stroke(); }
+  c.translate(0, bob + sway);
+  // body: navy jacket, light shirt at the collar, belt
+  const gr = c.createLinearGradient(-s * .22, -s * .1, s * .22, s * .25);
+  gr.addColorStop(0, NAVY2); gr.addColorStop(1, '#1b2436');
+  c.fillStyle = gr; rr(c, -s * .23, -s * .1, s * .46, s * .34, s * .14); c.fill(); stroke();
+  if (fy >= 0) {
+    c.fillStyle = '#bcd3ea'; c.beginPath(); c.moveTo(-s * .07 + fx * s * .05, -s * .095); c.lineTo(fx * s * .05, s * .0); c.lineTo(s * .07 + fx * s * .05, -s * .095); c.closePath(); c.fill();
+    c.fillStyle = GOLD; drawStar(c, (fx >= 0 ? -s * .12 : s * .12) + fx * s * .05, s * .02, s * .04); // badge
   }
-  // body
-  const gr = c.createLinearGradient(-s * .2, 0, s * .2, s * .3);
-  gr.addColorStop(0, '#3a465e'); gr.addColorStop(1, '#1d2433');
-  c.fillStyle = gr; rr(c, -s * .2, -s * .07 + bob, s * .4, s * .32, s * .12); c.fill();
-  c.strokeStyle = '#0a0d14'; c.lineWidth = ol; c.stroke();
-  c.fillStyle = '#c8303a'; rr(c, -s * .13 + (fx > 0 ? s * .12 : 0), s * .01 + bob, s * .07, s * .05, s * .01); c.fill();
-  c.fillStyle = '#0d1018'; c.fillRect(-s * .2, s * .13 + bob, s * .4, s * .035);
-  // torch arm, held out in the facing direction
-  const ax = fx * s * .2 + (fy ? s * .16 : 0), ay = s * .08 + fy * s * .1 + bob;
-  c.fillStyle = '#2b3446'; ell(c, ax, ay, s * .07, s * .07); c.fill();
-  c.fillStyle = '#9aa3b2'; rr(c, ax + fx * s * .04 - s * .035, ay + fy * s * .04 - s * .035, s * .07, s * .07, s * .015); c.fill();
+  c.fillStyle = '#0f131b'; c.fillRect(-s * .23, s * .13, s * .46, s * .04);
+  c.fillStyle = '#c9ced6'; rr(c, -s * .03 + fx * s * .06, s * .125, s * .06, s * .05, s * .01); c.fill();
+  // walkie-talkie on the shoulder away from the torch
+  const wx = fx ? -fx * s * .18 : -s * .19;
+  c.fillStyle = '#20242b'; rr(c, wx - s * .035, -s * .14, s * .07, s * .1, s * .015); c.fill(); stroke();
+  c.strokeStyle = '#20242b'; c.lineWidth = ol; c.beginPath(); c.moveTo(wx + s * .02, -s * .14); c.lineTo(wx + s * .02, -s * .21); c.stroke();
+  c.fillStyle = '#ff5a4a'; ell(c, wx + s * .02, -s * .215, s * .012, s * .012); c.fill();
+  // torch arm, held out the way he is looking
+  const ax = fx * s * .22 + (fy ? s * .19 : 0), ay = s * .06 + fy * s * .1;
+  c.fillStyle = NAVY; ell(c, ax, ay, s * .075, s * .075); c.fill(); stroke();
+  c.save(); c.translate(ax, ay); c.rotate(Math.atan2(fy || 0, fx || (fy ? 0 : 1)) || 0);
+  c.fillStyle = '#3a3f48'; rr(c, -s * .01, -s * .03, s * .12, s * .06, s * .015); c.fill(); stroke();
+  c.fillStyle = '#d8dde4'; rr(c, s * .1, -s * .04, s * .04, s * .08, s * .015); c.fill();
+  c.restore();
   c.globalCompositeOperation = 'lighter';
-  const lx = ax + fx * s * .07, ly = ay + fy * s * .07, lg = c.createRadialGradient(lx, ly, 0, lx, ly, s * .16);
-  lg.addColorStop(0, 'rgba(255,245,200,.95)'); lg.addColorStop(1, 'rgba(255,245,200,0)');
-  c.fillStyle = lg; ell(c, lx, ly, s * .16, s * .16); c.fill();
+  const lx = ax + fx * s * .17, ly = ay + fy * s * .17, lg = c.createRadialGradient(lx, ly, 0, lx, ly, s * .2);
+  lg.addColorStop(0, 'rgba(255,248,210,.95)'); lg.addColorStop(1, 'rgba(255,240,190,0)');
+  c.fillStyle = lg; ell(c, lx, ly, s * .2, s * .2); c.fill();
   c.globalCompositeOperation = 'source-over';
-  // head with cap
-  const hx = fx * s * .03, hy = -s * .17 + bob;
-  c.fillStyle = '#c98f6d'; ell(c, hx, hy, s * .17, s * .16); c.fill(); c.strokeStyle = '#3a2416'; c.lineWidth = ol; c.stroke();
-  c.fillStyle = '#121722';
-  c.beginPath(); c.ellipse(hx, hy - s * .04, s * .185, s * .13, 0, Math.PI, TAU); c.fill();
-  // cap brim towards the facing direction
+  // head
+  const hx = fx * s * .03, hy = -s * .23;
+  const hg = c.createRadialGradient(hx - s * .06, hy - s * .05, s * .02, hx, hy, s * .21);
+  hg.addColorStop(0, '#f0c3a1'); hg.addColorStop(1, SKIN2);
+  c.fillStyle = hg; ell(c, hx, hy, s * .19, s * .18); c.fill(); stroke();
+  if (fy >= 0) { // face: stern brows, eyes, a moustache
+    const ex = hx + fx * s * .07;
+    c.fillStyle = OL;
+    for (const d of [-1, 1]) { if (fx && d === -fx) continue; ell(c, ex + d * s * .055, hy + s * .03, s * .02, s * .026); c.fill(); }
+    c.strokeStyle = OL; c.lineWidth = ol * 1.3; c.lineCap = 'round';
+    for (const d of [-1, 1]) { if (fx && d === -fx) continue; c.beginPath(); c.moveTo(ex + d * s * .09, hy - s * .015); c.lineTo(ex + d * s * .025, hy + s * .005); c.stroke(); }
+    c.fillStyle = '#4a2e1c'; c.beginPath(); c.ellipse(ex, hy + s * .085, s * (fx ? .045 : .07), s * .022, 0, 0, TAU); c.fill();
+  } else { c.fillStyle = 'rgba(0,0,0,.12)'; ell(c, hx, hy + s * .06, s * .14, s * .08); c.fill(); }
+  // cap: crown, band, gold badge, brim pointing the way he looks
+  c.fillStyle = NAVY; c.beginPath(); c.ellipse(hx, hy - s * .07, s * .2, s * .13, 0, Math.PI, TAU); c.fill(); stroke();
+  c.fillStyle = '#10141d'; c.fillRect(hx - s * .19, hy - s * .085, s * .38, s * .04);
+  if (fy >= 0) { c.fillStyle = GOLD; ell(c, hx + fx * s * .08, hy - s * .14, s * .035, s * .03); c.fill(); }
   c.fillStyle = '#0b0f17';
-  if (fy >= 0 && !fx) rr(c, hx - s * .15, hy - s * .06, s * .3, s * .06, s * .03);
-  else if (fx) rr(c, hx + fx * s * .08 - s * .06, hy - s * .07, s * .14, s * .05, s * .025);
-  else rr(c, hx - s * .12, hy - s * .16, s * .24, s * .04, s * .02);
+  if (fy > 0 && !fx) rr(c, hx - s * .17, hy - s * .06, s * .34, s * .06, s * .03);
+  else if (fx) rr(c, hx + fx * s * .1 - s * .08, hy - s * .065, s * .16, s * .05, s * .025);
+  else rr(c, hx - s * .13, hy - s * .2, s * .26, s * .04, s * .02);
   c.fill();
-  if (fy >= 0) { c.fillStyle = '#0b0f17'; const ex = hx + fx * s * .06; ell(c, ex - s * .05, hy + s * .03, s * .018, s * .022); c.fill(); ell(c, ex + s * .05, hy + s * .03, s * .018, s * .022); c.fill(); }
-  if (g.alert > 0) {
-    // the moment he spots you
-    const k = Math.min(1, g.alert * 2.2), by = hy - s * .38 - k * s * .08;
-    c.fillStyle = '#ff3b3b'; rr(c, -s * .07, by - s * .17, s * .14, s * .2, s * .05); c.fill();
+  if (g.alert > 0) { // the moment he notices something
+    const k = Math.min(1, g.alert * 2.2), by = hy - s * .34 - k * s * .08;
+    c.fillStyle = '#ff3b3b'; rr(c, -s * .07, by - s * .17, s * .14, s * .2, s * .05); c.fill(); stroke();
     c.fillStyle = '#fff'; rr(c, -s * .025, by - s * .14, s * .05, s * .1, s * .02); c.fill(); ell(c, 0, by - s * .005, s * .028, s * .028); c.fill();
   }
   c.restore();
+}
+function drawStar(c, x, y, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * .45 : r; i ? c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2) : c.moveTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+  c.closePath(); c.fill();
 }
 
 /* broken glass scattered over the floor */
@@ -357,26 +391,34 @@ function drawDoorShut(c, x, py, s, hh, t) {
   c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = Math.max(1, s * .025); rr(c, x + s * .03, top, s * .94, H, s * .06); c.stroke();
 }
 
-/* a portable radio on a little stand. playing: notes and a pulsing speaker */
+/* a small transistor radio on a side table. playing: notes and a pulsing speaker */
 function drawRadio(c, px, py, s, hh, playing, t) {
-  const x = px + s * .14, w = s * .72, top = py + s * .22 - hh, H = s * .58 + hh;
-  c.fillStyle = '#2a2f36'; rr(c, x + w * .1, py + s * .72, w * .8, s * .14, s * .04); c.fill(); // stand
+  const ol = Math.max(1, s * .022);
+  // the side table: a round wooden top on one leg
+  c.fillStyle = 'rgba(0,0,0,.3)'; ell(c, px + s * .5, py + s * .8, s * .3, s * .08); c.fill();
+  c.fillStyle = '#3a2a1e'; rr(c, px + s * .46, py + s * .45, s * .08, s * .36, s * .02); c.fill();
+  c.fillStyle = '#2a1e15'; ell(c, px + s * .5, py + s * .8, s * .16, s * .05); c.fill();
+  const tg = c.createLinearGradient(0, py + s * .3, 0, py + s * .55);
+  tg.addColorStop(0, '#9a6a44'); tg.addColorStop(1, '#6e4a2e');
+  c.fillStyle = '#5a3c25'; ell(c, px + s * .5, py + s * .5, s * .36, s * .14); c.fill();
+  c.fillStyle = tg; ell(c, px + s * .5, py + s * .46, s * .36, s * .14); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = ol; c.stroke();
+  // the radio, about half a square wide
+  const b = playing ? Math.abs(Math.sin(t * 14)) * s * .012 : 0;
+  const x = px + s * .29, w = s * .42, top = py + s * .2 - b, H = s * .25;
+  c.strokeStyle = '#2a2f36'; c.lineWidth = Math.max(1, s * .02); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x + w * .82, top + s * .02); c.lineTo(x + w * 1.05, top - s * .16); c.stroke();
   const g = c.createLinearGradient(0, top, 0, top + H);
-  g.addColorStop(0, '#c0392b'); g.addColorStop(1, '#7a1f17');
-  c.fillStyle = g; rr(c, x, top, w, H * .82, s * .08); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = Math.max(1, s * .02); c.stroke();
-  // handle and aerial
-  c.strokeStyle = '#2a2f36'; c.lineWidth = Math.max(1.5, s * .035);
-  c.beginPath(); c.moveTo(x + w * .25, top); c.lineTo(x + w * .3, top - s * .1); c.lineTo(x + w * .7, top - s * .1); c.lineTo(x + w * .75, top); c.stroke();
-  c.beginPath(); c.moveTo(x + w * .85, top); c.lineTo(x + w * 1.02, top - s * .28); c.stroke();
-  // speaker
-  const sx = x + w * .32, sy = top + H * .45, sr = s * .15 * (playing ? 1 + .06 * Math.sin(t * 22) : 1);
-  c.fillStyle = '#1b1e22'; ell(c, sx, sy, sr, sr); c.fill();
-  c.strokeStyle = '#555c66'; c.lineWidth = Math.max(1, s * .015); ell(c, sx, sy, sr * .6, sr * .6); c.stroke();
-  // dial
-  c.fillStyle = playing ? '#ffe08a' : '#d8cfa8'; rr(c, x + w * .58, top + H * .2, w * .32, H * .16, s * .02); c.fill();
-  c.fillStyle = '#e8e2d0'; ell(c, x + w * .74, top + H * .55, s * .05, s * .05); c.fill();
-  if (playing) { c.save(); c.globalCompositeOperation = 'lighter'; const h = c.createRadialGradient(sx, sy, 0, sx, sy, s * .5); h.addColorStop(0, 'rgba(255,220,120,.35)'); h.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = h; ell(c, sx, sy, s * .5, s * .5); c.fill(); c.restore(); }
+  g.addColorStop(0, '#e9e1cf'); g.addColorStop(1, '#b9ad93');
+  c.fillStyle = g; rr(c, x, top, w, H, s * .05); c.fill();
+  c.strokeStyle = '#3a3226'; c.lineWidth = ol; c.stroke();
+  c.fillStyle = '#c0392b'; rr(c, x, top + H * .62, w, H * .38, s * .04); c.fill();
+  const sx = x + w * .3, sy = top + H * .45, sr = s * .075 * (playing ? 1 + .1 * Math.sin(t * 22) : 1);
+  c.fillStyle = '#2b2f35'; ell(c, sx, sy, sr, sr); c.fill();
+  c.strokeStyle = '#59606b'; c.lineWidth = Math.max(1, s * .01); ell(c, sx, sy, sr * .55, sr * .55); c.stroke();
+  c.fillStyle = playing ? '#ffe08a' : '#8f8672'; rr(c, x + w * .55, top + H * .22, w * .35, H * .2, s * .015); c.fill();
+  c.fillStyle = '#3a3226'; ell(c, x + w * .72, top + H * .62, s * .025, s * .025); c.fill();
+  if (playing) { c.save(); c.globalCompositeOperation = 'lighter'; const h = c.createRadialGradient(sx, sy, 0, sx, sy, s * .4); h.addColorStop(0, 'rgba(255,220,120,.3)'); h.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = h; ell(c, sx, sy, s * .4, s * .4); c.fill(); c.restore(); }
 }
 
 /* a can of freeze spray lying on the floor, bobbing and glinting */
