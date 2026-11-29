@@ -436,3 +436,39 @@ function drawCan(c, x, y, s, t) {
   c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, s * .018); const cy = top + h * .55, r = w * .3;
   for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(x - Math.cos(a) * r, cy - Math.sin(a) * r); c.lineTo(x + Math.cos(a) * r, cy + Math.sin(a) * r); c.stroke(); }
 }
+
+/* a laser emitter fixed to the wall: a steel housing, a coloured lens facing the room, and a chevron for the direction.
+   x, y: where the beam leaves it. next (blinking lasers only): a ring showing whether it fires after your next step */
+function drawEmitter(c, x, y, s, d, col, on, next, t) {
+  const DXs = [0, 0, -1, 1], DYs = [-1, 1, 0, 0], dx = DXs[d], dy = DYs[d];
+  const horiz = dx !== 0, dep = s * .28, wid = s * .48;
+  const cx = x - dx * dep * .5, cy = y - dy * dep * .5, w = horiz ? dep : wid, h = horiz ? wid : dep;
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,.4)'; rr(c, cx - w / 2 + s * .02, cy - h / 2 + s * .03, w, h, s * .05); c.fill();
+  const g = c.createLinearGradient(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+  g.addColorStop(0, '#8a929d'); g.addColorStop(1, '#3c424b');
+  c.fillStyle = g; rr(c, cx - w / 2, cy - h / 2, w, h, s * .05); c.fill();
+  c.strokeStyle = '#11151b'; c.lineWidth = Math.max(1, s * .022); c.stroke();
+  c.strokeStyle = 'rgba(' + col + ',.85)'; c.lineWidth = Math.max(1.5, s * .03); rr(c, cx - w / 2 + s * .03, cy - h / 2 + s * .03, w - s * .06, h - s * .06, s * .03); c.stroke();
+  // chevron pointing the way it fires
+  c.fillStyle = 'rgba(' + col + ',.9)';
+  c.translate(cx - dx * dep * .12, cy - dy * dep * .12); c.rotate(Math.atan2(dy, dx));
+  c.beginPath(); c.moveTo(s * .06, 0); c.lineTo(-s * .04, -s * .07); c.lineTo(-s * .04, s * .07); c.closePath(); c.fill();
+  c.restore();
+  // the lens
+  const lx = x, ly = y;
+  c.fillStyle = '#0d1014'; ell(c, lx, ly, s * .095, s * .095); c.fill();
+  c.fillStyle = 'rgba(' + col + ',' + (on ? 1 : .35) + ')'; ell(c, lx, ly, s * .065, s * .065); c.fill();
+  if (on) { c.save(); c.globalCompositeOperation = 'lighter'; const h2 = c.createRadialGradient(lx, ly, 0, lx, ly, s * .2); h2.addColorStop(0, 'rgba(' + col + ',.7)'); h2.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = h2; ell(c, lx, ly, s * .2, s * .2); c.fill(); c.restore(); }
+  if (next != null) { c.strokeStyle = 'rgba(' + col + ',' + (next ? .95 : .25) + ')'; c.lineWidth = Math.max(1.5, s * .03); ell(c, lx, ly, s * .14, s * .14); c.stroke(); }
+}
+/* where a laser's line meets the far wall: a dark plate with a ring in the laser's colour */
+function drawCatcher(c, x, y, s, d, col) {
+  const DXs = [0, 0, -1, 1], DYs = [-1, 1, 0, 0], dx = DXs[d], dy = DYs[d];
+  const horiz = dx !== 0, dep = s * .14, wid = s * .4;
+  const cx = x + dx * dep * .5, cy = y + dy * dep * .5, w = horiz ? dep : wid, h = horiz ? wid : dep;
+  c.fillStyle = '#2b3038'; rr(c, cx - w / 2, cy - h / 2, w, h, s * .03); c.fill();
+  c.strokeStyle = '#11151b'; c.lineWidth = Math.max(1, s * .02); c.stroke();
+  c.fillStyle = '#0d1014'; ell(c, x, y, s * .075, s * .075); c.fill();
+  c.strokeStyle = 'rgba(' + col + ',.9)'; c.lineWidth = Math.max(1.5, s * .03); ell(c, x, y, s * .075, s * .075); c.stroke();
+}

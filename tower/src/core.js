@@ -382,10 +382,6 @@ function render() {
     const nextOn = l.on ? TowerRules.laserOn(st, l, st.n + 1) : on;
     const dx = TowerRules.DX[l.d], dy = TowerRules.DY[l.d], lift = hh * .55;
     const x0 = ox + (l.x + .5 + dx * .5) * s, y0 = oy + (l.y + .5 + dy * .5) * s - lift;
-    // the emitter: a lamp that shows whether it will fire after your next step
-    const col = green ? '80,255,150' : l.on ? '80,160,255' : '255,70,70';
-    c.fillStyle = 'rgba(' + col + ',' + (on ? .95 : .25) + ')'; ell(c, x0, y0, s * .07, s * .07); c.fill();
-    if (l.on) { c.strokeStyle = 'rgba(' + col + ',' + (nextOn ? .9 : .25) + ')'; c.lineWidth = Math.max(1.5, s * .03); ell(c, x0, y0, s * .13, s * .13); c.stroke(); }
     if (!on) return;
     const b = TowerRules.beam(st, l), pts = [[x0, y0]];
     let d = l.d, lx = l.x, ly = l.y;
@@ -404,6 +400,17 @@ function render() {
   c.globalCompositeOperation = 'source-over';
   c.restore();
   c.drawImage(V.front, 0, 0);
+  // (drawn over the frame, so the ones on the outer walls show) every laser has a device where it starts and a catcher on the wall straight across, so its line reads at a glance
+  st.lasers.forEach(l => {
+    const dx = TowerRules.DX[l.d], dy = TowerRules.DY[l.d], lift = hh * .55;
+    const col = l.c === 'g' ? '80,255,150' : l.on ? '80,160,255' : '255,70,70';
+    const on = TowerRules.laserOn(st, l), nextOn = l.on ? TowerRules.laserOn(st, l, st.n + 1) : on;
+    drawEmitter(c, ox + (l.x + .5 + dx * .5) * s, oy + (l.y + .5 + dy * .5) * s - lift, s, l.d, col, on, l.on ? nextOn : null, t);
+    let x = l.x + dx, y = l.y + dy;
+    while (x >= 0 && y >= 0 && x < st.w && y < st.h) { const i = y * st.w + x; if (st.wall[i] || st.goal[i] || st.recv[i] || st.radio[i]) break; x += dx; y += dy; }
+    if (!(x >= 0 && y >= 0 && x < st.w && y < st.h && st.recv[y * st.w + x]))
+      drawCatcher(c, ox + (x + .5 - dx * .5) * s, oy + (y + .5 - dy * .5) * s - lift, s, l.d, col);
+  });
 
   // light map
   const lc = V.lctx, k = V.light.width / cw, a = G.theme.amb;
